@@ -1,5 +1,7 @@
 # lwojcik.alloy
 
+[![CircleCI](https://dl.circleci.com/status-badge/img/circleci/V1dwBRtheV4cbV1fcyMadH/Jy8Y6V7XhLy3hUK6A6FFF4/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/circleci/V1dwBRtheV4cbV1fcyMadH/Jy8Y6V7XhLy3hUK6A6FFF4/tree/main)
+
 Ships the systemd journal, and any log files you name, to [Grafana Loki](https://grafana.com/oss/loki/) with [Grafana Alloy](https://grafana.com/docs/alloy/), installed from Grafana's apt repository. It works with Grafana Cloud and with a Loki you run yourself.
 
 Supported and tested: Debian 13 (trixie), ansible-core 2.21 or newer.
