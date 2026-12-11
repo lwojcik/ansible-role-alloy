@@ -1,0 +1,13 @@
+---
+galaxy_info:
+  role_name: alloy
+  namespace: lwojcik
+  author: Łukasz Wójcik
+  description: Ship the systemd journal and log files to Grafana Loki with Grafana Alloy, installed from Grafana's apt repository.
+  license: MIT
+  min_ansible_version: "2.21"
+  platforms:
+    - name: Debian
+      versions: [trixie]
+  galaxy_tags: [alloy, grafana, loki, logging, journald, debian]
+dependencies: []

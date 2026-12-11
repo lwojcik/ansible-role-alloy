@@ -1,0 +1,112 @@
+---
+- name: Set up Alloy
+  when: alloy_enabled | bool
+  block:
+    - name: Gather the facts needed to check the system
+      ansible.builtin.setup:
+        gather_subset: [min]
+      when: ansible_facts.os_family is not defined
+
+    - name: Check that this is a Debian system
+      ansible.builtin.assert:
+        that: ansible_facts.os_family == 'Debian'
+        fail_msg: This role supports Debian only.
+        quiet: true
+
+    - name: Check the settings
+      ansible.builtin.include_tasks: check.yml
+
+    # ca-certificates lets apt fetch Grafana's key and packages over HTTPS, and python3-debian is what
+    # Ansible's module for apt repositories needs.
+    - name: Install what the Grafana repository needs
+      ansible.builtin.apt:
+        name: [ca-certificates, python3-debian]
+        state: present
+        install_recommends: false
+
+    - name: Add the Grafana package repository
+      ansible.builtin.deb822_repository:
+        name: grafana
+        types: deb
+        uris: https://apt.grafana.com
+        suites: stable
+        components: main
+        signed_by: https://apt.grafana.com/gpg.key
+        state: present
+      register: alloy_repo
+
+    - name: Update the package list  # noqa: no-handler
+      ansible.builtin.apt:
+        update_cache: true
+      when: alloy_repo is changed
+
+    - name: Install Grafana Alloy
+      ansible.builtin.apt:
+        name: alloy
+        state: present
+        install_recommends: false
+
+    - name: Let Alloy read what it ships
+      ansible.builtin.user:
+        name: alloy
+        groups: "{{ alloy_groups }}"
+        append: true
+      notify: Restart Alloy
+
+    # Alloy loads every *.alloy file in the directory: this one, and one per "source" list.
+    - name: Write the configuration
+      ansible.builtin.template:
+        src: config.alloy.j2
+        dest: /etc/alloy/config.alloy
+        owner: root
+        group: alloy
+        mode: "0640"
+      notify: Restart Alloy
+
+    # The lines of the file Debian ships are kept; only these are set.
+    - name: Tell the service where its configuration is, and how to run
+      ansible.builtin.lineinfile:
+        path: /etc/default/alloy
+        regexp: "^{{ item.name }}="
+        line: '{{ item.name }}="{{ item.value }}"'
+      loop:
+        - {name: CONFIG_FILE, value: /etc/alloy}
+        - {name: CUSTOM_ARGS, value: "{{ '' if alloy_usage_reporting | bool else '--disable-reporting' }}"}
+      notify: Restart Alloy
+
+    - name: Keep the token for the service
+      ansible.builtin.lineinfile:
+        path: /etc/default/alloy
+        regexp: "^LOKI_TOKEN="
+        line: "LOKI_TOKEN='{{ alloy_loki_token }}'"
+        state: "{{ 'present' if alloy_loki_token | length > 0 else 'absent' }}"
+      no_log: true
+      notify: Restart Alloy
+
+    - name: Let only root read the file with the token
+      ansible.builtin.file:
+        path: /etc/default/alloy
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Sandbox the service
+      ansible.builtin.include_tasks: sandbox.yml
+
+    - name: Start Alloy
+      ansible.builtin.systemd_service:
+        name: alloy
+        enabled: true
+        state: started
+
+    - name: Restart Alloy now if its settings changed
+      ansible.builtin.meta: flush_handlers
+
+    - name: Check that Alloy stays up
+      ansible.builtin.command:
+        argv: [systemctl, is-active, alloy]
+      register: alloy_active
+      until: alloy_active.stdout == 'active'
+      retries: 5
+      delay: 3
+      changed_when: false

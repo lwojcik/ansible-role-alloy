@@ -1,0 +1,80 @@
+argument_specs:
+  main:
+    short_description: Install Grafana Alloy and ship the journal to Loki.
+    options:
+      alloy_enabled:
+        type: bool
+        description: false makes every entry point of this role do nothing.
+        default: true
+      alloy_loki_url:
+        type: str
+        description: The Loki push URL, ending in /loki/api/v1/push.
+        required: true
+      alloy_loki_user:
+        type: str
+        description: User for basic authentication, such as Grafana Cloud's numeric user. Empty sends none.
+        default: ""
+      alloy_loki_token:
+        type: str
+        description: Password for basic authentication. Kept in a file only root can read.
+        default: ""
+      alloy_hostname:
+        type: str
+        description: The host label of everything shipped. Default is the inventory name.
+      alloy_labels:
+        type: dict
+        description: More labels for everything shipped.
+        default: {}
+      alloy_journal:
+        type: bool
+        description: Ship the systemd journal.
+        default: true
+      alloy_journal_max_age:
+        type: str
+        description: How far back to start when Alloy has no position yet.
+        default: 12h
+      alloy_groups:
+        type: list
+        elements: str
+        description: Groups Alloy's user joins.
+        default: [systemd-journal]
+      alloy_sandbox:
+        type: bool
+        description: Sandbox the service with systemd's hardening options.
+        default: true
+      alloy_usage_reporting:
+        type: bool
+        description: false stops Alloy from telling Grafana which of its components are in use.
+        default: true
+  source:
+    short_description: Ship a named list of files. Does nothing if main has not run.
+    options:
+      alloy_enabled:
+        type: bool
+        description: false makes every entry point of this role do nothing.
+        default: true
+      alloy_hostname:
+        type: str
+        description: The host label of everything shipped. Default is the inventory name.
+      alloy_labels:
+        type: dict
+        description: More labels for everything shipped.
+        default: {}
+      alloy_source_name:
+        type: str
+        description: Names the list; letters, digits and "_".
+        required: true
+      alloy_source_files:
+        type: list
+        elements: dict
+        description: >-
+          The files, each with a path (which may hold wildcards) and optionally labels. An empty list
+          removes the list.
+        required: true
+        options:
+          path:
+            type: str
+            required: true
+          labels:
+            type: dict
+            default: {}

@@ -1,0 +1,35 @@
+---
+# false makes every entry point do nothing.
+alloy_enabled: true
+
+# Where Loki takes logs, ending in /loki/api/v1/push. Required for the "main" entry point.
+alloy_loki_url: ""
+
+# Basic authentication, which Grafana Cloud needs: the numeric user and a token that may write logs.
+# Leave both empty for a Loki without authentication. The token is kept in a file only root can read.
+alloy_loki_user: ""
+alloy_loki_token: ""
+
+# The "host" label of everything shipped.
+alloy_hostname: "{{ inventory_hostname }}"
+
+# More labels for everything shipped, such as {env: production}.
+alloy_labels: {}
+
+# Ship the systemd journal, and how far back to start when Alloy has no position yet.
+alloy_journal: true
+alloy_journal_max_age: 12h
+
+# Groups Alloy's user joins. systemd-journal lets it read the journal; add adm for files in /var/log.
+alloy_groups: [systemd-journal]
+
+# Sandbox the service with systemd's hardening options. It may then only read the system, write
+# /var/lib/alloy and talk to the network, so it cannot read files in /home.
+alloy_sandbox: true
+
+# Alloy tells Grafana which of its components are in use. Set to false to turn that off.
+alloy_usage_reporting: true
+
+# For the "source" entry point: a named list of files to ship. See the README.
+alloy_source_name: ""
+alloy_source_files: []

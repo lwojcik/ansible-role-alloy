@@ -1,0 +1,50 @@
+---
+- name: Check whether Alloy is set up
+  ansible.builtin.stat:
+    path: /etc/alloy/config.alloy
+  register: alloy_installed
+  when: alloy_enabled | bool
+
+- name: Write or remove the list of files
+  when:
+    - alloy_enabled | bool
+    - alloy_installed.stat.exists
+  block:
+    - name: List the labels of the files
+      ansible.builtin.set_fact:
+        alloy_source_labels: "{{ alloy_source_files | map(attribute='labels', default={}) | map('dict2items') | flatten }}"
+
+    - name: Check the name and the files
+      ansible.builtin.assert:
+        that:
+          - alloy_source_name is match('^[A-Za-z0-9_]+$')
+          - alloy_hostname is match('^[A-Za-z0-9_.-]+$')
+          - alloy_source_files | map(attribute='path') | reject('match', '^/[^"\\\\\\s]+$') | list | length == 0
+          - alloy_source_labels | map(attribute='key') | reject('match', '^[A-Za-z_][A-Za-z0-9_]*$') | list | length == 0
+          - alloy_source_labels | map(attribute='value') | map('string') | select('search', '["\\\\\n]') | list | length == 0
+          - alloy_labels.keys() | reject('match', '^[A-Za-z_][A-Za-z0-9_]*$') | list | length == 0
+        fail_msg: >-
+          alloy_source_name holds letters, digits and "_"; every path is absolute, without spaces,
+          quotes or backslashes; label names are letters, digits and "_", and label values hold no
+          quotes or backslashes.
+        quiet: true
+
+    - name: Write the list
+      ansible.builtin.template:
+        src: source.alloy.j2
+        dest: "/etc/alloy/source-{{ alloy_source_name }}.alloy"
+        owner: root
+        group: alloy
+        mode: "0640"
+      when: alloy_source_files | length > 0
+      notify: Restart Alloy
+
+    - name: Remove the list
+      ansible.builtin.file:
+        path: "/etc/alloy/source-{{ alloy_source_name }}.alloy"
+        state: absent
+      when: alloy_source_files | length == 0
+      notify: Restart Alloy
+
+    - name: Restart Alloy now if the list changed
+      ansible.builtin.meta: flush_handlers

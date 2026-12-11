@@ -1,0 +1,25 @@
+---
+- name: Create the directory for the service's override
+  ansible.builtin.file:
+    path: /etc/systemd/system/alloy.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the sandbox
+  ansible.builtin.copy:
+    src: sandbox.conf
+    dest: /etc/systemd/system/alloy.service.d/alloy_sandbox.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Alloy
+  when: alloy_sandbox | bool
+
+- name: Remove the sandbox
+  ansible.builtin.file:
+    path: /etc/systemd/system/alloy.service.d/alloy_sandbox.conf
+    state: absent
+  notify: Restart Alloy
+  when: not alloy_sandbox | bool

@@ -1,0 +1,38 @@
+{% set labels = {'job': 'journal', 'host': alloy_hostname} | combine(alloy_labels) %}
+// Managed by Ansible. Other files in this directory are the "source" lists.
+{% if alloy_journal | bool %}
+loki.relabel "journal" {
+  forward_to = []
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+  rule {
+    source_labels = ["__journal_syslog_identifier"]
+    target_label  = "syslog_identifier"
+  }
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label  = "level"
+  }
+}
+
+loki.source.journal "system" {
+  max_age       = "{{ alloy_journal_max_age }}"
+  relabel_rules = loki.relabel.journal.rules
+  labels        = { {% for name, value in labels.items() %}{{ name }} = "{{ value }}"{{ ', ' if not loop.last }}{% endfor %} }
+  forward_to    = [loki.write.default.receiver]
+}
+
+{% endif %}
+loki.write "default" {
+  endpoint {
+    url = "{{ alloy_loki_url }}"
+{% if alloy_loki_user | length > 0 %}
+    basic_auth {
+      username = "{{ alloy_loki_user }}"
+      password = sys.env("LOKI_TOKEN")
+    }
+{% endif %}
+  }
+}

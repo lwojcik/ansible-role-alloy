@@ -1,0 +1,153 @@
+---
+# Settings the role must refuse. tests/molecule.sh runs this outside the JUnit report, which would
+# list the role's refusals as failed tests.
+- name: Refuse settings that cannot work
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Try a URL without the push path
+      block:
+        - name: Use a URL without the push path
+          ansible.builtin.include_role:
+            name: lwojcik.alloy
+          vars:
+            alloy_loki_url: https://loki.example.com
+      rescue:
+        - name: Note that a URL without the push path was refused
+          ansible.builtin.set_fact:
+            refused_1: true
+
+    - name: Try a user without a token
+      block:
+        - name: Use a user without a token
+          ansible.builtin.include_role:
+            name: lwojcik.alloy
+          vars:
+            alloy_loki_url: https://loki.example.com/loki/api/v1/push
+            alloy_loki_user: "123"
+      rescue:
+        - name: Note that a user without a token was refused
+          ansible.builtin.set_fact:
+            refused_2: true
+
+    - name: Try a token with a quote
+      block:
+        - name: Use a token with a quote
+          ansible.builtin.include_role:
+            name: lwojcik.alloy
+          vars:
+            alloy_loki_url: https://loki.example.com/loki/api/v1/push
+            alloy_loki_user: "123"
+            alloy_loki_token: "a'b"
+      rescue:
+        - name: Note that a token with a quote was refused
+          ansible.builtin.set_fact:
+            refused_3: true
+
+    - name: Try a host name with a space
+      block:
+        - name: Use a host name with a space
+          ansible.builtin.include_role:
+            name: lwojcik.alloy
+          vars:
+            alloy_loki_url: https://loki.example.com/loki/api/v1/push
+            alloy_hostname: a b
+      rescue:
+        - name: Note that a host name with a space was refused
+          ansible.builtin.set_fact:
+            refused_4: true
+
+    - name: Try a label name with a dash
+      block:
+        - name: Use a label name with a dash
+          ansible.builtin.include_role:
+            name: lwojcik.alloy
+          vars:
+            alloy_loki_url: https://loki.example.com/loki/api/v1/push
+            alloy_labels: {bad-name: x}
+      rescue:
+        - name: Note that a label name with a dash was refused
+          ansible.builtin.set_fact:
+            refused_5: true
+
+    - name: Try a label value with a quote
+      block:
+        - name: Use a label value with a quote
+          ansible.builtin.include_role:
+            name: lwojcik.alloy
+          vars:
+            alloy_loki_url: https://loki.example.com/loki/api/v1/push
+            alloy_labels: {env: 'a"b'}
+      rescue:
+        - name: Note that a label value with a quote was refused
+          ansible.builtin.set_fact:
+            refused_6: true
+
+    - name: Try a journal age that is not a duration
+      block:
+        - name: Use a journal age that is not a duration
+          ansible.builtin.include_role:
+            name: lwojcik.alloy
+          vars:
+            alloy_loki_url: https://loki.example.com/loki/api/v1/push
+            alloy_journal_max_age: forever
+      rescue:
+        - name: Note that a journal age that is not a duration was refused
+          ansible.builtin.set_fact:
+            refused_7: true
+
+    - name: Try a list name with a dash
+      block:
+        - name: Use a list name with a dash
+          ansible.builtin.include_role:
+            name: lwojcik.alloy
+            tasks_from: source
+          vars:
+            alloy_source_name: a-b
+            alloy_source_files: [{path: /var/log/x.log}]
+      rescue:
+        - name: Note that a list name with a dash was refused
+          ansible.builtin.set_fact:
+            refused_8: true
+
+    - name: Try a relative path
+      block:
+        - name: Use a relative path
+          ansible.builtin.include_role:
+            name: lwojcik.alloy
+            tasks_from: source
+          vars:
+            alloy_source_name: x
+            alloy_source_files: [{path: var/log/x.log}]
+      rescue:
+        - name: Note that a relative path was refused
+          ansible.builtin.set_fact:
+            refused_9: true
+
+    - name: Try a file label with a dash
+      block:
+        - name: Use a file label with a dash
+          ansible.builtin.include_role:
+            name: lwojcik.alloy
+            tasks_from: source
+          vars:
+            alloy_source_name: x
+            alloy_source_files: [{path: /var/log/x.log, labels: {bad-name: y}}]
+      rescue:
+        - name: Note that a file label with a dash was refused
+          ansible.builtin.set_fact:
+            refused_10: true
+
+    - name: Assert that all ten were refused
+      ansible.builtin.assert:
+        that:
+          - refused_1 | default(false)
+          - refused_2 | default(false)
+          - refused_3 | default(false)
+          - refused_4 | default(false)
+          - refused_5 | default(false)
+          - refused_6 | default(false)
+          - refused_7 | default(false)
+          - refused_8 | default(false)
+          - refused_9 | default(false)
+          - refused_10 | default(false)

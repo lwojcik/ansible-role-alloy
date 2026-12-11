@@ -1,0 +1,19 @@
+---
+- name: Prepare
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Install the stand-in for Loki
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - {src: mock-loki.py, dest: /usr/local/bin/mock-loki.py, mode: "0755"}
+        - {src: mock-loki.service, dest: /etc/systemd/system/mock-loki.service, mode: "0644"}
+
+    - name: Start it
+      ansible.builtin.systemd_service:
+        name: mock-loki
+        state: started
+        daemon_reload: true

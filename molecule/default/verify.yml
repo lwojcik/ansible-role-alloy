@@ -1,0 +1,153 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  vars:
+    alloy_loki_url: http://127.0.0.1:3100/loki/api/v1/push
+    alloy_loki_user: "12345"
+    alloy_loki_token: secret-token-1
+    alloy_hostname: test-host
+    alloy_labels: {env: test}
+  tasks:
+    - name: Wait for the journal to arrive
+      ansible.builtin.wait_for:
+        path: /var/log/mock-loki.log
+        search_regex: 'job="journal"'
+        timeout: 120
+
+    - name: Write a line to the file Alloy ships
+      ansible.builtin.shell: echo "first app line" >> /var/log/app.log && chmod 644 /var/log/app.log
+      changed_when: true
+
+    # Ansible logs the arguments of every task to the journal, which Alloy ships too, so the pattern
+    # is written so that it does not match itself.
+    - name: Wait for it to arrive
+      ansible.builtin.wait_for:
+        path: /var/log/mock-loki.log
+        search_regex: 'job="ap[p]", tier="web"'
+        timeout: 120
+
+    - name: Read what Loki got
+      ansible.builtin.command: cat /var/log/mock-loki.log
+      register: pushed
+      changed_when: false
+
+    - name: Read the service
+      ansible.builtin.systemd_service:
+        name: alloy
+      register: unit
+
+    - name: Read the service's file and groups
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - stat -c '%a %U' /etc/default/alloy
+        - id -nG alloy
+      register: service
+      changed_when: false
+
+    - name: Read how the service was started
+      ansible.builtin.slurp:
+        src: "/proc/{{ unit.status.MainPID }}/cmdline"
+      register: cmdline
+
+    - name: Assert that the journal and the file arrived with their labels, and the service is set up
+      ansible.builtin.assert:
+        that:
+          # Basic authentication: base64 of 12345:secret-token-1
+          - "'Authorization: Basic MTIzNDU6c2VjcmV0LXRva2VuLTE=' in pushed.stdout"
+          - pushed.stdout is search('job="journal"')
+          - pushed.stdout is search('host="test-host"')
+          - pushed.stdout is search('env="test"')
+          - pushed.stdout is search('unit="')
+          - pushed.stdout is search('job="app"')
+          - pushed.stdout is search('filename="/var/log/app.log"')
+          - pushed.stdout is search('tier="web"')
+          - unit.status.ActiveState == 'active'
+          - service.results[0].stdout == '600 root'
+          - unit.status.ProtectSystem == 'strict'
+          - unit.status.NoNewPrivileges == 'yes'
+          - "'systemd-journal' in service.results[1].stdout"
+          - "'--disable-reporting' not in (cmdline.content | b64decode)"
+          - (cmdline.content | b64decode).split('\x00')[-2] == '/etc/alloy'
+          - (cmdline.content | b64decode).split('\x00')[1] == 'run'
+
+    - name: Turn off usage reporting and the sandbox
+      ansible.builtin.include_role:
+        name: lwojcik.alloy
+      vars:
+        alloy_usage_reporting: false
+        alloy_sandbox: false
+
+    - name: Read the service again
+      ansible.builtin.systemd_service:
+        name: alloy
+      register: changed
+
+    - name: Read how it was started, and its overrides
+      ansible.builtin.slurp:
+        src: "/proc/{{ changed.status.MainPID }}/cmdline"
+      register: changed_cmdline
+
+    - name: Look for the sandbox
+      ansible.builtin.stat:
+        path: /etc/systemd/system/alloy.service.d/alloy_sandbox.conf
+      register: sandbox_file
+
+    - name: Assert that both are off
+      ansible.builtin.assert:
+        that:
+          - changed.status.ActiveState == 'active'
+          - changed.status.ProtectSystem == 'no'
+          - "'--disable-reporting' in (changed_cmdline.content | b64decode)"
+          - not sandbox_file.stat.exists
+
+    - name: Stop shipping the file
+      ansible.builtin.include_role:
+        name: lwojcik.alloy
+        tasks_from: source
+      vars:
+        alloy_source_name: app
+        alloy_source_files: []
+
+    - name: Look for the file's list
+      ansible.builtin.stat:
+        path: /etc/alloy/source-app.alloy
+      register: source_file
+
+    - name: Read the service once more
+      ansible.builtin.systemd_service:
+        name: alloy
+      register: after_source
+
+    - name: Assert that it is gone and Alloy runs
+      ansible.builtin.assert:
+        that:
+          - not source_file.stat.exists
+          - after_source.status.ActiveState == 'active'
+
+    - name: Use a Loki without authentication
+      ansible.builtin.include_role:
+        name: lwojcik.alloy
+      vars:
+        alloy_loki_user: ""
+        alloy_loki_token: ""
+        alloy_journal: false
+
+    - name: Read the files
+      ansible.builtin.slurp:
+        src: "{{ item }}"
+      loop: [/etc/alloy/config.alloy, /etc/default/alloy]
+      register: plain
+
+    - name: Read the service for the last time
+      ansible.builtin.systemd_service:
+        name: alloy
+      register: last
+
+    - name: Assert that no login, no token and no journal are set
+      ansible.builtin.assert:
+        that:
+          - "'basic_auth' not in (plain.results[0].content | b64decode)"
+          - "'loki.source.journal' not in (plain.results[0].content | b64decode)"
+          - "'LOKI_TOKEN' not in (plain.results[1].content | b64decode)"
+          - last.status.ActiveState == 'active'

@@ -1,0 +1,13 @@
+// Managed by Ansible. The "{{ alloy_source_name }}" list of files to ship.
+{% for file in alloy_source_files %}
+{% set labels = {'host': alloy_hostname} | combine(alloy_labels, file.labels | default({})) %}
+local.file_match "{{ alloy_source_name }}_{{ loop.index }}" {
+  path_targets = [{ "__path__" = "{{ file.path }}"{% for name, value in labels.items() %}, {{ name }} = "{{ value }}"{% endfor %} }]
+}
+
+loki.source.file "{{ alloy_source_name }}_{{ loop.index }}" {
+  targets    = local.file_match.{{ alloy_source_name }}_{{ loop.index }}.targets
+  forward_to = [loki.write.default.receiver]
+}
+
+{% endfor %}

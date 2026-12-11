@@ -1,0 +1,29 @@
+---
+- name: Converge
+  hosts: all
+  gather_facts: false
+  vars:
+    alloy_loki_url: http://127.0.0.1:3100/loki/api/v1/push
+    alloy_loki_user: "12345"
+    alloy_loki_token: secret-token-1
+    alloy_hostname: test-host
+    alloy_labels: {env: test}
+  tasks:
+    - name: Update the package lists
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Set up Alloy
+      ansible.builtin.include_role:
+        name: lwojcik.alloy
+
+    - name: Ship a file
+      ansible.builtin.include_role:
+        name: lwojcik.alloy
+        tasks_from: source
+      vars:
+        alloy_source_name: app
+        alloy_source_files:
+          - path: /var/log/app.log
+            labels: {job: app, tier: web}
