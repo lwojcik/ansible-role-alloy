@@ -101,6 +101,57 @@
           - "'--disable-reporting' in (changed_cmdline.content | b64decode)"
           - not sandbox_file.stat.exists
 
+    - name: Turn on automatic upgrades
+      ansible.builtin.include_role:
+        name: lwojcik.alloy
+      vars:
+        alloy_auto_upgrade: true
+
+    - name: Install unattended-upgrades
+      ansible.builtin.apt:
+        name: unattended-upgrades
+        state: present
+
+    # Like a server that allows Debian's security updates only.
+    - name: Clear the allowed origins before the role's setting is read
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/52local-test
+        mode: "0644"
+        content: |
+          #clear Unattended-Upgrade::Origins-Pattern;
+
+    - name: Go back one release
+      ansible.builtin.shell: |
+        set -o pipefail
+        older=$(apt-cache madison alloy | awk 'NR == 2 {print $3}')
+        DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades \
+            -o Dpkg::Options::=--force-confold "alloy=$older"
+      args:
+        executable: /bin/bash
+      changed_when: true
+
+    - name: Ask what unattended-upgrades would do
+      ansible.builtin.command: unattended-upgrade --dry-run --debug
+      register: dry_run
+      changed_when: false
+
+    - name: Assert that it would upgrade Alloy
+      ansible.builtin.assert:
+        that: (dry_run.stdout ~ dry_run.stderr) is search('Packages that will be upgraded:.*alloy')
+
+    - name: Turn off automatic upgrades
+      ansible.builtin.include_role:
+        name: lwojcik.alloy
+
+    - name: Ask again
+      ansible.builtin.command: unattended-upgrade --dry-run --debug
+      register: without
+      changed_when: false
+
+    - name: Assert that Alloy is left alone
+      ansible.builtin.assert:
+        that: (without.stdout ~ without.stderr) is not search('Packages that will be upgraded:.*alloy')
+
     - name: Stop shipping the file
       ansible.builtin.include_role:
         name: lwojcik.alloy

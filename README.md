@@ -63,6 +63,7 @@ Run it with `become: true`.
 | `alloy_groups`          | `[systemd-journal]` | `main`           | Groups Alloy's user joins. `systemd-journal` lets it read the journal; add `adm` for most files in `/var/log`.                                    |
 | `alloy_sandbox`         | `true`             | `main`            | Sandboxes the service with systemd's hardening options. It may then only read the system, write `/var/lib/alloy` and use the network.            |
 | `alloy_usage_reporting` | `true`             | `main`            | Alloy tells Grafana which of its components are in use. Set to `false` to turn that off.                                                          |
+| `alloy_auto_upgrade`    | `false`            | `main`            | Lets unattended-upgrades upgrade what comes from Grafana's repository. A release that changes a configuration file the role edits is held back: upgrade that one yourself. |
 | `alloy_source_name`     |                    | `source`          | Required. Names a list, so it can be replaced or removed later. Letters, digits and `_`.                                                          |
 | `alloy_source_files`    |                    | `source`          | Required. The files, each with a `path` (wildcards work) and optionally `labels`. `[]` removes the list.                                          |
 

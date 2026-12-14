@@ -46,6 +46,10 @@ argument_specs:
         type: bool
         description: false stops Alloy from telling Grafana which of its components are in use.
         default: true
+      alloy_auto_upgrade:
+        type: bool
+        description: Let unattended-upgrades upgrade what comes from Grafana's repository.
+        default: false
   source:
     short_description: Ship a named list of files. Does nothing if main has not run.
     options:
