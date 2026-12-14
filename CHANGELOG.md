@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+### Fixes
+
+- Skip the check that Alloy stays up in a dry run (#5)
+
 ## 0.1.0
 
 ### Features
