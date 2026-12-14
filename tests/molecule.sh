@@ -23,4 +23,6 @@ fi
 cd "$root"
 trap 'molecule destroy' EXIT
 molecule test --destroy=never
+# A dry run on the server set up above, with --check as people run it.
+env -u ANSIBLE_CALLBACKS_ENABLED molecule converge -- --check
 env -u ANSIBLE_CALLBACKS_ENABLED molecule side-effect

@@ -110,3 +110,5 @@
       retries: 5
       delay: 3
       changed_when: false
+      # A dry run skips the command, so its output never says active.
+      when: not ansible_check_mode
