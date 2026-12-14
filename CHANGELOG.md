@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+### Features
+
+- Optionally upgrade Alloy automatically (#6)
+
 ## 0.1.1
 
 ### Fixes
