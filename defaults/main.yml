@@ -30,6 +30,11 @@ alloy_sandbox: true
 # Alloy tells Grafana which of its components are in use. Set to false to turn that off.
 alloy_usage_reporting: true
 
+# Let unattended-upgrades upgrade what comes from Grafana's repository, which it otherwise leaves
+# alone. That is every installed package from there, not only Alloy. The role does not install
+# unattended-upgrades itself.
+alloy_auto_upgrade: false
+
 # For the "source" entry point: a named list of files to ship. See the README.
 alloy_source_name: ""
 alloy_source_files: []

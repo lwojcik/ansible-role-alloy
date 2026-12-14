@@ -46,6 +46,23 @@
         state: present
         install_recommends: false
 
+    - name: Let unattended-upgrades upgrade from the Grafana repository
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/60alloy-auto-upgrade
+        content: |
+          // Managed by Ansible
+          Unattended-Upgrade::Origins-Pattern:: "site=apt.grafana.com";
+        owner: root
+        group: root
+        mode: "0644"
+      when: alloy_auto_upgrade | bool
+
+    - name: Leave upgrades from the Grafana repository to you
+      ansible.builtin.file:
+        path: /etc/apt/apt.conf.d/60alloy-auto-upgrade
+        state: absent
+      when: not alloy_auto_upgrade | bool
+
     - name: Let Alloy read what it ships
       ansible.builtin.user:
         name: alloy
